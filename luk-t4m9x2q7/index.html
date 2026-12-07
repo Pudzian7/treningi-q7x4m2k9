@@ -47,7 +47,10 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
 .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 5px; width: 0; transition: width .4s; }
 .goal-note { font-size: 0.875rem; color: var(--muted); margin: 0; }
 
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.daysw { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.daysw button { padding: 10px; border-radius: 10px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.daysw button[aria-pressed="true"] { background: var(--day); border-color: var(--day); color: #fff; }
 .tab {
   appearance: none; font: inherit; color: var(--ink); cursor: pointer;
   background: var(--surface); border: 1px solid var(--line); border-bottom: 4px solid var(--tabc);
@@ -60,7 +63,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
 .tab[data-key="czw"][aria-selected="true"] .d, .tab[data-key="czw"][aria-selected="true"] .n { color: #1a1300; }
 .tab:focus-visible, .btn:focus-visible, .vid:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
-.dayhead { display: flex; align-items: center; gap: 12px; }
+.dayhead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .plate { width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--day); position: relative; }
 .plate::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--bg); }
 .dayhead h2 { font-size: 1.7rem; line-height: 1; text-transform: uppercase; }
@@ -274,6 +277,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
   var byKey = {}, exById = {};
   function restSecs(txt) {
     if (/^bez/.test(txt)) return 0;
+    var sm = txt.match(/^(\d+) s$/); if (sm) return +sm[1];
     var m = txt.match(/(\d+(?:,\d+)?)(?:–(\d+(?:,\d+)?))?\s*min/); if (!m) return 0;
     var a = parseFloat(m[1].replace(",", ".")), b = m[2] ? parseFloat(m[2].replace(",", ".")) : a;
     return Math.round((a + b) / 2 * 60);
@@ -292,17 +296,20 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
 
   function renderTabs() {
     var box = $("tabs"); box.textContent = "";
+    var seen = {};
     DAYS.forEach(function (d) {
+      var cur = byKey[state.tab], sel = d.key === state.tab;
+      if (d.group) { if (seen[d.group]) return; seen[d.group] = true; sel = cur.group === d.group; }
       var b = el("button", "tab"); b.type = "button"; b.setAttribute("role", "tab");
       b.dataset.key = d.key; b.style.setProperty("--tabc", "var(" + d.color + ")");
-      b.setAttribute("aria-selected", d.key === state.tab ? "true" : "false");
-      b.appendChild(el("span", "d", d.short)); b.appendChild(el("span", "n", d.name));
+      b.setAttribute("aria-selected", sel ? "true" : "false");
+      b.appendChild(el("span", "d", d.short)); b.appendChild(el("span", "n", d.tabName || d.name));
       b.addEventListener("click", function () { state.tab = d.key; save(); renderTabs(); renderDay(); });
       box.appendChild(b);
     });
   }
 
-  function fmtSet(st, bw) { return bw || !(st.kg > 0) ? (st.reps == null ? "?" : st.reps) + " powt." : fmt(st.kg) + " × " + (st.reps == null ? "?" : st.reps); }
+  function fmtSet(st, bw, sec) { return bw || !(st.kg > 0) ? (st.reps == null ? "?" : st.reps) + (sec ? " s" : " powt.") : fmt(st.kg) + " × " + (st.reps == null ? "?" : st.reps); }
   function fmtDur(ms) { var m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + " h " + (m % 60) + " min" : m + " min"; }
   function targetKg(ex) {
     if (ex.bw) return null;
@@ -329,7 +336,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
     var at = last.sets.filter(function (x) { return (x.kg || 0) === w; });
     var all = at.length >= Math.min(2, ex.sets) && at.every(function (x) { return x.reps != null && x.reps >= ex.hi; });
     if (ex.zero && w === 0) return all ? "Masz górny zakres z masą ciała: dołóż obciążenie." : "Dobij do " + ex.hi + " powtórzeń z masą ciała.";
-    if (ex.bw) return all ? "Masz górny zakres: dołóż obciążenie albo trudniejszą wersję." : "Dobij do " + ex.hi + " powtórzeń we wszystkich seriach.";
+    if (ex.bw) return all ? "Masz górny zakres: dołóż obciążenie albo trudniejszą wersję." : "Dobij do " + ex.hi + (ex.sec ? " sekund" : " powtórzeń") + " we wszystkich seriach.";
     var stp = ex.step || 2.5;
     if (all) return "Dołóż " + fmt(stp) + " kg: spróbuj " + fmt(w + stp) + " kg na " + ex.lo + " powtórzeń.";
     return "Zostań przy " + fmt(w) + " kg i dobij do " + ex.hi + " powtórzeń we wszystkich seriach.";
@@ -341,7 +348,16 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
     var head = $("dayhead"); head.textContent = "";
     head.appendChild(el("div", "plate"));
     var hb = el("div"); hb.appendChild(el("h2", null, d.name + " · " + d.focus));
-    hb.appendChild(el("p", null, d.ex.length + " ćwiczeń, ok. 60–80 min")); head.appendChild(hb);
+    hb.appendChild(el("p", null, d.ex.length + (d.ex.length < 5 ? " ćwiczenia, ok. " : " ćwiczeń, ok. ") + (d.time || "60–80 min"))); head.appendChild(hb);
+    if (d.group) {
+      var sw = el("div", "daysw");
+      DAYS.filter(function (x) { return x.group === d.group; }).forEach(function (x) {
+        var sb = el("button", null, x.sw); sb.type = "button"; sb.setAttribute("aria-pressed", x.key === d.key ? "true" : "false");
+        sb.addEventListener("click", function () { state.tab = x.key; save(); renderTabs(); renderDay(); });
+        sw.appendChild(sb);
+      });
+      head.appendChild(sw);
+    }
 
     var list = $("list"); list.textContent = "";
     d.ex.forEach(function (ex) {
@@ -359,7 +375,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
         var lb = el("div", "last");
         var line = el("span"); var strong = el("b", null, "Ostatnio" + (last.date ? " (" + last.date + ")" : "") + ": ");
         line.appendChild(strong);
-        line.appendChild(document.createTextNode(last.sets.map(function (s) { return fmtSet(s, ex.bw); }).join(", ")));
+        line.appendChild(document.createTextNode(last.sets.map(function (s) { return fmtSet(s, ex.bw, ex.sec); }).join(", ")));
         lb.appendChild(line);
         var ht = hintFor(ex, last); if (ht) lb.appendChild(el("span", "hint", ht));
         card.appendChild(lb);
@@ -374,7 +390,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
       var cur = state.current[ex.id] || [];
       var sets = el("div", "sets");
       var hd = el("div", "set head");
-      ["Seria", "Poprzednio", "kg", "Powt. (cel)", "✓"].forEach(function (t) { hd.appendChild(el("span", null, t)); });
+      ["Seria", "Poprzednio", "kg", ex.sec ? "Sekundy (cel)" : "Powt. (cel)", "✓"].forEach(function (t) { hd.appendChild(el("span", null, t)); });
       sets.appendChild(hd);
       var ww = last && last.sets && last.sets.length ? workWeight(last.sets) : null;
       var ref = ww != null ? ww : (tk || null);
@@ -408,7 +424,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
     bd.dataset.ex = ex.id; bd.dataset.i = idx; bd.dataset.label = label; if (warm) bd.dataset.w = "1";
     bd.setAttribute("aria-label", (warm ? "Rozgrzewka " : "Seria ") + (idx + 1) + ", dotknij dwa razy, aby usunąć");
     row.appendChild(bd);
-    row.appendChild(el("span", "prev", pl ? fmtSet(pl, ex.bw) : "—"));
+    row.appendChild(el("span", "prev", pl ? fmtSet(pl, ex.bw, ex.sec) : "—"));
     ["kg", "reps"].forEach(function (f) {
       if (ex.bw && f === "kg") { row.appendChild(el("span", "bwl", "masa ciała")); return; }
       var wrap = el("label", "field"); var inp = el("input");
@@ -663,8 +679,8 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
       det.appendChild(el("summary", null, label + " · " + h.day + " · " + h.ex.length + " ćw." + (h.dur ? " · " + fmtDur(h.dur) : "")));
       h.ex.forEach(function (x) {
         var row = el("div", "hx"); row.appendChild(el("b", null, x.name));
-        var xk = exKey(x), xbw = !!(xk && exById[xk] && exById[xk].bw);
-        row.appendChild(el("span", null, x.sets.map(function (st) { return fmtSet(st, xbw); }).join(" · ")));
+        var xk = exKey(x), xbw = !!(xk && exById[xk] && exById[xk].bw), xsec = !!(xk && exById[xk] && exById[xk].sec);
+        row.appendChild(el("span", null, x.sets.map(function (st) { return fmtSet(st, xbw, xsec); }).join(" · ")));
         if (x.warm) row.appendChild(el("span", null, "Rozgrzewka: " + x.warm.map(function (st) { return fmtSet(st, xbw); }).join(" · ")));
         det.appendChild(row);
       });
