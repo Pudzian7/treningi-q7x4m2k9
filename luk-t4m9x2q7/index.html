@@ -249,8 +249,8 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
   var SHARED = { incline_db: "incline_a", legext_b: "legext_a", legcurl_b: "legcurl_a", calf_b: "calf_a", abs_b: "abs_a", legpress_b: "legpress2_a" };
   function lk(id) { return SHARED[id] || id; }
   var KEY = "dziennik-luk-v1";
-  var state = { current: {}, warm: {}, extra: {}, warmDelta: {}, restCustom: {}, last: {}, history: [], best: null, tab: null, startedAt: null, rest: null };
-  try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && typeof s === "object") { state.current = s.current || {}; state.warm = s.warm || {}; state.extra = s.extra || {}; state.warmDelta = s.warmDelta || {}; state.restCustom = s.restCustom || {}; state.rest = s.rest || null; state.mig1 = !!s.mig1; state.mig2 = !!s.mig2; state.startedAt = s.startedAt && Date.now() - s.startedAt < 8 * 3600 * 1000 ? s.startedAt : null; state.history = Array.isArray(s.history) ? s.history : []; state.last = s.last || {}; state.best = s.best || null; state.tab = s.tab || null; } } } catch (e) {}
+  var state = { lastWarm: {}, current: {}, warm: {}, extra: {}, warmDelta: {}, restCustom: {}, last: {}, history: [], best: null, tab: null, startedAt: null, rest: null };
+  try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && typeof s === "object") { state.current = s.current || {}; state.lastWarm = s.lastWarm || {}; state.warm = s.warm || {}; state.extra = s.extra || {}; state.warmDelta = s.warmDelta || {}; state.restCustom = s.restCustom || {}; state.rest = s.rest || null; state.mig1 = !!s.mig1; state.mig2 = !!s.mig2; state.startedAt = s.startedAt && Date.now() - s.startedAt < 8 * 3600 * 1000 ? s.startedAt : null; state.history = Array.isArray(s.history) ? s.history : []; state.last = s.last || {}; state.best = s.best || null; state.tab = s.tab || null; } } } catch (e) {}
   // Serie zaznaczone ✓ bez ciężaru lub powtórzeń (z wcześniejszej wersji) wracają do stanu niezaznaczonego.
   [state.current, state.warm].forEach(function (store) {
     Object.keys(store).forEach(function (k) {
@@ -382,9 +382,13 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
       var pcts = ({ 1: [0.6], 2: [0.6, 0.8], 3: [0.5, 0.7, 0.85] })[wbase] || [];
       var wreps = ({ 1: [8], 2: [6, 3], 3: [8, 5, 2] })[wbase] || [];
       var wcur = state.warm[ex.id] || [];
+      var wlast = state.lastWarm[ex.id] || [];
       for (var j = 0; j < wn; j++) {
         var kgPh = ref ? fmt(Math.max(2.5, Math.round(ref * pcts[j] / 2.5) * 2.5)) : "";
-        sets.appendChild(setRow(ex, j, true, "W", null, wcur[j], kgPh, String(wreps[j]), String(wreps[j])));
+        var wp = wlast[j] || (ex.wset && ex.wset[j] ? { kg: ex.wset[j][0], reps: ex.wset[j][1] } : null);
+        var wr = wp ? String(wp.reps) : (wreps[j] ? String(wreps[j]) : "");
+        if (wp && !ex.bw) kgPh = fmt(wp.kg);
+        sets.appendChild(setRow(ex, j, true, "W", wlast[j] || null, wcur[j], kgPh, wr, wr));
       }
       var total = Math.max(0, ex.sets + (state.extra[ex.id] || 0));
       for (var i = 0; i < total; i++) {
@@ -619,11 +623,12 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
   }
   function dmy(t) { var n = new Date(t); return n.getDate() + "." + String(n.getMonth() + 1).padStart(2, "0"); }
   function rebuildFromHistory() {
-    var last = {}, best = null;
+    var last = {}, best = null, lastWarm = {};
     state.history.slice().reverse().forEach(function (h) {
       h.ex.forEach(function (x) {
         var k = exKey(x); if (!k) return;
         last[lk(k)] = { date: dmy(h.t), sets: x.sets };
+        if (x.warm) lastWarm[k] = x.warm;
         if (k === "bench_a" || k === "bench_b") x.sets.forEach(function (st) {
           var v = st.reps === 1 ? st.kg : st.kg * (1 + st.reps / 30);
           if (!best || v > best.v) best = { v: v, kg: st.kg, reps: st.reps, date: dmy(h.t) };
@@ -633,7 +638,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
     Object.keys(SEED).forEach(function (id) {
       if (!last[id]) last[id] = { date: "", sets: SEED[id].map(function (z) { return { kg: z[0], reps: z[1] }; }) };
     });
-    state.last = last; state.best = best;
+    state.last = last; state.best = best; state.lastWarm = lastWarm;
   }
 
   $("hist").addEventListener("click", function (e) {
@@ -660,6 +665,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
         var row = el("div", "hx"); row.appendChild(el("b", null, x.name));
         var xk = exKey(x), xbw = !!(xk && exById[xk] && exById[xk].bw);
         row.appendChild(el("span", null, x.sets.map(function (st) { return fmtSet(st, xbw); }).join(" · ")));
+        if (x.warm) row.appendChild(el("span", null, "Rozgrzewka: " + x.warm.map(function (st) { return fmtSet(st, xbw); }).join(" · ")));
         det.appendChild(row);
       });
       var del = el("button", "hdel", "Usuń trening"); del.type = "button"; del.dataset.i = idx; det.appendChild(del);
@@ -679,7 +685,14 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
       });
       if (!done.length) return;
       state.last[lk(ex.id)] = { date: dt, sets: done }; saved++;
-      entry.ex.push({ id: ex.id, name: ex.name, sets: done });
+      var item = { id: ex.id, name: ex.name, sets: done }, wdone = [];
+      (state.warm[ex.id] || []).forEach(function (s, j) {
+        if (!s) return; var kg = ex.bw ? 0 : num(s.kg), reps = num(s.reps);
+        if (kg != null && reps != null && reps > 0) wdone[j] = { kg: kg, reps: Math.round(reps) };
+      });
+      wdone = wdone.filter(Boolean);
+      if (wdone.length) { item.warm = wdone; state.lastWarm[ex.id] = wdone; }
+      entry.ex.push(item);
       delete state.current[ex.id];
       if (ex.id === "bench_a" || ex.id === "bench_b") {
         done.forEach(function (s) {
