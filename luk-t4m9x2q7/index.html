@@ -205,7 +205,7 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
   var Q = "https://www.youtube.com/results?search_query=";
   var DAYS = [
     { key: "pn", short: "Pn", name: "Upper A", focus: "Klatka na ciężko", color: "--plate-red", ex: [
-      { id: "bench_a", warm: 2, name: "Wyciskanie sztangi leżąc", sets: 4, lo: 4, hi: 6, rest: "2–3 min", cue: "Główne ćwiczenie dnia. Łopatki ściągnięte, stopy w podłodze, sztanga na dolną część klatki. Asekuracja kolegi.", q: "technika wyciskanie sztangi leżąc" },
+      { id: "bench_a", warm: 3, wpct: [0.55, 0.75, 0.9], wrep: [6, 3, 1], name: "Wyciskanie sztangi leżąc", sets: 4, lo: 4, hi: 6, rest: "2–3 min", cue: "Główne ćwiczenie dnia. Łopatki ściągnięte, stopy w podłodze, sztanga na dolną część klatki. Asekuracja kolegi.", q: "technika wyciskanie sztangi leżąc" },
       { id: "lat_a", warm: 1, name: "Ściąganie drążka wyciągu (Lat Pulldown)", sets: 3, lo: 8, hi: 10, rest: "2 min", cue: "Klatka wypchnięta, łokcie w dół i do tyłu, bez bujania tułowiem.", q: "technika ściąganie drążka wyciągu górnego" },
       { id: "incline_a", name: "Wyciskanie skośne hantlami", sets: 3, lo: 8, hi: 10, rest: "2 min", cue: "Ławka ok. 30°, hantle schodzą na wysokość górnej klatki.", q: "technika wyciskanie hantli na ławce skośnej" },
       { id: "row_cs", name: "Wiosło siedząc na maszynie lub wyciągu (chwyt szeroki)", sets: 3, lo: 8, hi: 10, rest: "2 min", cue: "Klatka wypchnięta, ściągasz łopatki, ciągniesz łokcie na boki i do tyłu, bez bujania tułowiem. Szeroki chwyt mocniej angażuje górne plecy.", q: "technika wiosłowanie siedząc na wyciągu szeroki chwyt" },
@@ -395,8 +395,8 @@ h1 { font-size: 2.1rem; line-height: 1; letter-spacing: 0.01em; text-transform: 
       var ww = last && last.sets && last.sets.length ? workWeight(last.sets) : null;
       var ref = ww != null ? ww : (tk || null);
       var wbase = ex.warm || 0, wn = Math.max(0, wbase + (state.warmDelta[ex.id] || 0));
-      var pcts = ({ 1: [0.6], 2: [0.6, 0.8], 3: [0.5, 0.7, 0.85] })[wbase] || [];
-      var wreps = ({ 1: [8], 2: [6, 3], 3: [8, 5, 2] })[wbase] || [];
+      var pcts = ex.wpct || ({ 1: [0.6], 2: [0.6, 0.8], 3: [0.5, 0.7, 0.85] })[wbase] || [];
+      var wreps = ex.wrep || ({ 1: [8], 2: [6, 3], 3: [8, 5, 2] })[wbase] || [];
       var wcur = state.warm[ex.id] || [];
       var wlast = state.lastWarm[ex.id] || [];
       for (var j = 0; j < wn; j++) {
